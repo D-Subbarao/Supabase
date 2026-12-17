@@ -1,0 +1,280 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supabase Student Test</title>
+
+    <!-- Supabase JavaScript SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px 15px;
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 750px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 14px;
+            box-shadow: 0 5px 20px #0001;
+        }
+
+        h1 {
+            color: #16845b;
+            text-align: center;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            margin: 8px 0 15px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+        }
+
+        button {
+            background: #16845b;
+            color: white;
+            border: none;
+            padding: 13px 20px;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #106b48;
+        }
+
+        #status {
+            padding: 12px;
+            margin: 15px 0;
+            border-radius: 7px;
+            background: #f1f5f9;
+        }
+
+        .student {
+            padding: 12px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .muted {
+            color: #64748b;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Supabase Student Registration</h1>
+
+    <p class="muted">
+        Beginner testing application - 2026
+    </p>
+
+    <div id="status">Checking Supabase connection...</div>
+
+    <h3>Register Student</h3>
+
+    <form id="studentForm">
+
+        <label>Student Name</label>
+        <input
+            type="text"
+            id="name"
+            placeholder="Enter student name"
+            required
+        >
+
+        <label>Email Address</label>
+        <input
+            type="email"
+            id="email"
+            placeholder="Enter email"
+            required
+        >
+
+        <label>Course</label>
+        <input
+            type="text"
+            id="course"
+            placeholder="Enter course"
+            required
+        >
+
+        <button type="submit" id="submitBtn">
+            Save Student
+        </button>
+
+    </form>
+
+    <hr>
+
+    <h3>Saved Student Records</h3>
+
+    <button onclick="loadStudents()">
+        Refresh Records
+    </button>
+
+    <div id="studentList">
+        Loading records...
+    </div>
+
+</div>
+
+<script>
+    // =====================================
+    // 1. SUPABASE CONFIGURATION
+    // =====================================
+
+    const SUPABASE_URL = "https://onspsyqsxbmvzkxjscjt.supabase.co/rest/v1/";
+
+    const SUPABASE_KEY = "sb_publishable_XMnfjmnEhTr_v6T_9nf1PA_KYUlsSiu";
+
+    const db = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_KEY
+    );
+
+    // =====================================
+    // 2. CHECK CONNECTION
+    // =====================================
+
+    async function checkConnection() {
+
+        const status = document.getElementById("status");
+
+        const { error } = await db
+            .from("students")
+            .select("id")
+            .limit(1);
+
+        if (error) {
+            status.innerText =
+                "Connection failed: " + error.message;
+
+            status.style.color = "red";
+        } else {
+            status.innerText =
+                "Connected successfully to Supabase!";
+
+            status.style.color = "green";
+
+            loadStudents();
+        }
+    }
+
+    // =====================================
+    // 3. SAVE STUDENT
+    // =====================================
+
+    document.getElementById("studentForm")
+        .addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const button = document.getElementById("submitBtn");
+
+        button.disabled = true;
+        button.innerText = "Saving...";
+
+        const student = {
+            name: document.getElementById("name").value.trim(),
+            email: document.getElementById("email").value.trim(),
+            course: document.getElementById("course").value.trim()
+        };
+
+        const { error } = await db
+            .from("students")
+            .insert([student]);
+
+        if (error) {
+            alert("Save failed: " + error.message);
+        } else {
+            alert("Student saved successfully!");
+
+            document.getElementById("studentForm").reset();
+
+            loadStudents();
+        }
+
+        button.disabled = false;
+        button.innerText = "Save Student";
+    });
+
+    // =====================================
+    // 4. READ STUDENT RECORDS
+    // =====================================
+
+    async function loadStudents() {
+
+        const list = document.getElementById("studentList");
+
+        list.innerText = "Loading...";
+
+        const { data, error } = await db
+            .from("students")
+            .select("*")
+            .order("id", { ascending: false });
+
+        if (error) {
+            list.innerText = "Error: " + error.message;
+            return;
+        }
+
+        list.innerHTML = "";
+
+        if (!data || data.length === 0) {
+            list.innerText = "No student records found.";
+            return;
+        }
+
+        data.forEach(student => {
+
+            const item = document.createElement("div");
+
+            item.className = "student";
+
+            const heading = document.createElement("strong");
+            heading.textContent = student.name;
+
+            const details = document.createElement("p");
+            details.textContent =
+                student.email + " | " + student.course;
+
+            const date = document.createElement("small");
+            date.className = "muted";
+            date.textContent = student.created_at;
+
+            item.appendChild(heading);
+            item.appendChild(details);
+            item.appendChild(date);
+
+            list.appendChild(item);
+        });
+    }
+
+    // =====================================
+    // 5. START APPLICATION
+    // =====================================
+
+    checkConnection();
+
+</script>
+
+</body>
+</html>
